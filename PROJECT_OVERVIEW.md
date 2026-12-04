@@ -30,4 +30,5 @@
   - ローカルでは `keystore.properties`、CI では環境変数（`SIGNING_KEY_ALIAS` 等）で設定可能。
 
 ## 5. 変更履歴（Changelog）
+- 2026-12-04: [UI改善] 月表示（`MonthView`）の予定バーを刷新（太字・上下左右中央揃え・余白拡充・長文クリップ・時間指定予定の淡色スタイル）、週の薄い水平区切り線・今日セルの背景ハイライト・土日（赤/青）の色分けを追加。
 - 2026-12-04: [初期構築] プライベートリポジトリ管理の開始、`PROJECT_OVERVIEW.md` 作成、GitHub Actions による Debug APK 自動ビルドワークフロー（`.github/workflows/build-apk.yml`）を追加。

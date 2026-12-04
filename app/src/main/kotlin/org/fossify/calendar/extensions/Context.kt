@@ -1057,16 +1057,18 @@ fun Context.getProperDayIndexInWeek(date: DateTime): Int {
     return dayIndex
 }
 
-fun Context.isWeekendIndex(dayIndex: Int): Boolean {
+fun Context.getDayOfWeekForIndex(dayIndex: Int): Int {
     val firstDayOfWeek = config.firstDayOfWeek
     val shiftedIndex = (dayIndex + firstDayOfWeek) % 7
-    val dayOfWeek = if (shiftedIndex == 0) {
+    return if (shiftedIndex == 0) {
         DateTimeConstants.SUNDAY
     } else {
         shiftedIndex
     }
+}
 
-    return isWeekend(dayOfWeek)
+fun Context.isWeekendIndex(dayIndex: Int): Boolean {
+    return isWeekend(getDayOfWeekForIndex(dayIndex))
 }
 
 fun Context.isTaskCompleted(event: Event): Boolean {

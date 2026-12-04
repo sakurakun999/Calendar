@@ -4,4 +4,8 @@
     <color name="default_birthdays_color">@color/md_blue_800</color>
     <color name="default_holidays_color">@color/md_green_700</color>
     <color name="default_anniversaries_color">@color/md_red_400_dark</color>
+    <color name="month_view_sunday_light">#E53935</color>
+    <color name="month_view_saturday_light">#1E88E5</color>
+    <color name="month_view_sunday_dark">#EF6C67</color>
+    <color name="month_view_saturday_dark">#64B5F6</color>
 </resources>

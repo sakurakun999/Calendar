@@ -8,6 +8,13 @@
     <dimen name="smaller_icon_size">44dp</dimen>
 
     <dimen name="monthly_day_height">40dp</dimen>
+    <dimen name="month_view_event_corner_radius">3dp</dimen>
+    <dimen name="month_view_event_vertical_padding">3dp</dimen>
+    <dimen name="month_view_event_horizontal_padding">4dp</dimen>
+    <dimen name="month_view_event_vertical_gap">2.5dp</dimen>
+    <dimen name="month_view_event_horizontal_margin">1.5dp</dimen>
+    <dimen name="month_view_day_to_event_margin">4dp</dimen>
+    <dimen name="month_view_week_divider_height">0.75dp</dimen>
 
     <dimen name="weekly_view_row_height">60dp</dimen>
     <dimen name="weekly_view_minimal_event_height">10dp</dimen>
