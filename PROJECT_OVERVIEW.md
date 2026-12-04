@@ -23,7 +23,7 @@
 ## 4. 環境構成・起動コマンド
 - **ビルド（GitHub Actions）**:
   - `main` ブランチへのプッシュ、または GitHub Actions 画面からの手動実行（`workflow_dispatch`）で `Build Debug APK` ワークフローを実行する。
-  - 生成された APK は Actions の Artifacts（`fossify-calendar-foss-debug-apk`）から取得する。
+  - 生成された APK は GitHub Releases（`latest-debug` タグの `Fossify-Calendar-debug.apk`）へ自動上書き公開され、スマホのブラウザから直接ダウンロード・インストールできる。Actions の Artifacts にも保存される。
 - **ビルド（ローカル実行する場合）**:
   - JDK 17 と Android SDK を準備し、`.\gradlew.bat assembleFossDebug` を実行する。
 - **リリース署名**:

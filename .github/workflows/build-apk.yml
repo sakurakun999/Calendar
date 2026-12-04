@@ -11,6 +11,9 @@ on:
       - "docs/**"
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -31,9 +34,27 @@ jobs:
       - name: Build Foss Debug APK
         run: ./gradlew assembleFossDebug
 
-      - name: Upload Debug APK
+      - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: fossify-calendar-foss-debug-apk
           path: app/build/outputs/apk/foss/debug/*.apk
           if-no-files-found: error
+
+      - name: Publish Debug APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="latest-debug"
+          APK_SRC=$(ls app/build/outputs/apk/foss/debug/*.apk | head -n 1)
+          cp "$APK_SRC" Fossify-Calendar-debug.apk
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" Fossify-Calendar-debug.apk --clobber
+            gh release edit "$TAG" --target "${{ github.sha }}" --notes "Latest debug build from commit ${{ github.sha }}"
+          else
+            gh release create "$TAG" Fossify-Calendar-debug.apk \
+              --target "${{ github.sha }}" \
+              --title "Latest Debug APK" \
+              --notes "Latest debug build from commit ${{ github.sha }}" \
+              --prerelease
+          fi
