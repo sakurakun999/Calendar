@@ -84,7 +84,7 @@ jobs:
           fi
           VERIFY_OUT=$("$APKSIGNER" verify --verbose --print-certs "$APK_SRC")
           echo "$VERIFY_OUT"
-          SHA256=$(printf '%s\n' "$VERIFY_OUT" | grep -m1 'Signer #1 certificate SHA-256 digest:' | sed 's/.*digest:[[:space:]]*//' | tr -d '\r\n')
+          SHA256=$(printf '%s\n' "$VERIFY_OUT" | grep -m1 'certificate SHA-256 digest:' | sed 's/.*digest:[[:space:]]*//' | tr -d '\r\n')
           if [ -z "$SHA256" ]; then
             echo "::error::Failed to extract certificate SHA-256 digest."
             exit 1
