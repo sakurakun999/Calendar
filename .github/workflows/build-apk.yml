@@ -1,4 +1,4 @@
-name: Build Debug APK
+name: Build Release APK
 
 on:
   push:
@@ -22,39 +22,104 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up JDK 17
+      - name: Verify signing secrets
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          missing=0
+          for var in SIGNING_KEYSTORE_BASE64 SIGNING_STORE_PASSWORD SIGNING_KEY_ALIAS SIGNING_KEY_PASSWORD; do
+            if [ -z "${!var}" ]; then
+              echo "::error::Required secret $var is not set."
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            exit 1
+          fi
+
+      - name: Decode release keystore
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+        run: |
+          KEYSTORE_PATH="$RUNNER_TEMP/release.keystore"
+          printf '%s' "$SIGNING_KEYSTORE_BASE64" | tr -d '\r\n' | base64 --decode > "$KEYSTORE_PATH"
+          if [ ! -s "$KEYSTORE_PATH" ]; then
+            echo "::error::Decoded keystore is empty."
+            exit 1
+          fi
+          chmod 600 "$KEYSTORE_PATH"
+          echo "SIGNING_STORE_FILE=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+
+      - name: Set up JDK 21
         uses: actions/setup-java@v5
         with:
-          java-version: "17"
+          java-version: "21"
           distribution: "temurin"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build Foss Debug APK
-        run: ./gradlew assembleFossDebug --stacktrace
+      - name: Build Foss Release APK
+        env:
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: ./gradlew assembleFossRelease --stacktrace
 
-      - name: Upload Debug APK Artifact
+      - name: Verify APK signature
+        id: verify
+        run: |
+          APK_SRC=$(ls app/build/outputs/apk/foss/release/*.apk | head -n 1)
+          if [ -z "$APK_SRC" ] || [ ! -f "$APK_SRC" ]; then
+            echo "::error::Release APK not found."
+            exit 1
+          fi
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -maxdepth 2 -type f -name apksigner | sort -V | tail -n 1)
+          if [ -z "$APKSIGNER" ]; then
+            echo "::error::apksigner not found under ANDROID_HOME."
+            exit 1
+          fi
+          VERIFY_OUT=$("$APKSIGNER" verify --verbose --print-certs "$APK_SRC")
+          echo "$VERIFY_OUT"
+          SHA256=$(printf '%s\n' "$VERIFY_OUT" | grep -m1 'Signer #1 certificate SHA-256 digest:' | sed 's/.*digest:[[:space:]]*//' | tr -d '\r\n')
+          if [ -z "$SHA256" ]; then
+            echo "::error::Failed to extract certificate SHA-256 digest."
+            exit 1
+          fi
+          echo "apk_path=$APK_SRC" >> "$GITHUB_OUTPUT"
+          echo "cert_sha256=$SHA256" >> "$GITHUB_OUTPUT"
+
+      - name: Upload Release APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: fossify-calendar-foss-debug-apk
-          path: app/build/outputs/apk/foss/debug/*.apk
+          name: fossify-calendar-foss-release-apk
+          path: app/build/outputs/apk/foss/release/*.apk
           if-no-files-found: error
 
-      - name: Publish Debug APK to GitHub Release
+      - name: Publish Release APK to GitHub Releases
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APK_SRC: ${{ steps.verify.outputs.apk_path }}
+          CERT_SHA256: ${{ steps.verify.outputs.cert_sha256 }}
         run: |
-          TAG="latest-debug"
-          APK_SRC=$(ls app/build/outputs/apk/foss/debug/*.apk | head -n 1)
-          cp "$APK_SRC" Fossify-Calendar-debug.apk
+          VERSION_NAME=$(grep '^VERSION_NAME=' gradle.properties | cut -d'=' -f2 | tr -d '\r\n')
+          TAG="v${VERSION_NAME}-r${{ github.run_number }}"
+          ASSET_NAME="Fossify-Calendar-foss-release.apk"
+          cp "$APK_SRC" "$ASSET_NAME"
+          NOTES=$(printf 'Release build from commit `%s`\n\n- Version: `%s`\n- Build run: `#%s`\n- Certificate SHA-256: `%s`' "${{ github.sha }}" "$VERSION_NAME" "${{ github.run_number }}" "$CERT_SHA256")
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" Fossify-Calendar-debug.apk --clobber
-            gh release edit "$TAG" --target "${{ github.sha }}" --notes "Latest debug build from commit ${{ github.sha }}"
+            gh release upload "$TAG" "$ASSET_NAME" --clobber
+            gh release edit "$TAG" --target "${{ github.sha }}" --title "Fossify Calendar ${TAG}" --notes "$NOTES" --prerelease=false
           else
-            gh release create "$TAG" Fossify-Calendar-debug.apk \
+            gh release create "$TAG" "$ASSET_NAME" \
               --target "${{ github.sha }}" \
-              --title "Latest Debug APK" \
-              --notes "Latest debug build from commit ${{ github.sha }}" \
-              --prerelease
+              --title "Fossify Calendar ${TAG}" \
+              --notes "$NOTES"
           fi
+
+      - name: Cleanup decoded keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.keystore"
